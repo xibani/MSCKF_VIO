@@ -1,0 +1,12 @@
+# Calibración del acelerómetro: generado por herramientas/calibrar_acelerometro.py
+acc_sesgo_m_s2:
+- 0.5147294115550728
+- -0.01876102792331069
+- -0.00206408313979503
+acc_escala:
+- 1.0057052814481364
+- 0.9957772143434396
+- 1.0153925697546062
+info:
+  metodo: 43.6 diagonal 12+6
+  experimental: true
