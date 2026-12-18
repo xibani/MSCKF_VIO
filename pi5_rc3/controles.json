@@ -1,0 +1,59 @@
+{
+  "766611270000": {
+    "prueba": "P07",
+    "referencia_sha256": "652673240022eec3c909c1452ddf04c498af10a95c709c3cd21f77484faf7184",
+    "calibracion_sha256": "acf04b3928f1a49102837ee1de211660ca75513cec43fedd45a5662be2bf68ef",
+    "esperado": {
+      "trayectoria_sha256": "15fd62ba05bf967fee4c1e3db59470c43ee95fb72dc2f6a93af736bf58788d1a",
+      "imagenes": 1200,
+      "poses": 1199,
+      "estados": {
+        "degradado": 1,
+        "ok": 1199
+      },
+      "td_ns": 11372641,
+      "giros": 45,
+      "decisiones_sha256": "49432ad4f3edfb68fed65533c94ce6839db330c40a2476eb3b43b29b2cecceb3",
+      "atenuados": 6,
+      "bloques_verticales": 21
+    }
+  },
+  "3258855784000": {
+    "prueba": "P08",
+    "referencia_sha256": "36a8d0c58fbd9ed2a256b2278719965af2a3a32a1791e4dea7420c425266882a",
+    "calibracion_sha256": "acf04b3928f1a49102837ee1de211660ca75513cec43fedd45a5662be2bf68ef",
+    "esperado": {
+      "trayectoria_sha256": "1cc37ef3d6495cb2847b8bfea40775b44df62e90241ec04de0668bc2cc333586",
+      "imagenes": 1200,
+      "poses": 1193,
+      "estados": {
+        "degradado": 7,
+        "ok": 1193
+      },
+      "td_ns": 11372641,
+      "giros": 26,
+      "decisiones_sha256": "837af30d8568a0f12bf0ea415297d8a37ef47e976dc05fe0e1a461dcde75077a",
+      "atenuados": 10,
+      "bloques_verticales": 33
+    }
+  },
+  "2674267675000": {
+    "prueba": "P09",
+    "referencia_sha256": "25a2a7af9bcd9be1da5164e30d54bc8ced17c369276f90bbf2b3b2050ede377a",
+    "calibracion_sha256": "acf04b3928f1a49102837ee1de211660ca75513cec43fedd45a5662be2bf68ef",
+    "esperado": {
+      "trayectoria_sha256": "7189bee2153e5f30d593502c2a5616bd2a06887844ad9a4c7d27583983069847",
+      "imagenes": 1200,
+      "poses": 1199,
+      "estados": {
+        "degradado": 1,
+        "ok": 1199
+      },
+      "td_ns": 11372641,
+      "giros": 24,
+      "decisiones_sha256": "19cd98e25d9e16fb0f6f1deebcf9af402d2668276e3497d6da98ab2eb8098b81",
+      "atenuados": 10,
+      "bloques_verticales": 36
+    }
+  }
+}
