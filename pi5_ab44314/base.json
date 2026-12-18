@@ -1,0 +1,44 @@
+{
+  "referencia": {
+    "trayectoria_sha256": "9a306adbd502a37938d2ebbae62a3eabdbbbc0f5523b546ac8d60dfaad4f3de6",
+    "decisiones_sha256": "74b33ce9cbb53f4b77e9fba85120b35f64900f5dfec0b030066f8d90c95a6153",
+    "imagenes": 600,
+    "poses": 599,
+    "estados": {
+      "degradado": 1,
+      "ok": 599
+    },
+    "td_ns": 11372641,
+    "giros": 73,
+    "atenuados": 11,
+    "bloques_verticales": 10
+  },
+  "medidas": {
+    "comparables": true,
+    "zupt": [
+      20,
+      20,
+      20,
+      20,
+      4,
+      21,
+      20
+    ],
+    "tramos_mm": [
+      588.2415652769744,
+      618.6214573900412,
+      590.4298353920067,
+      607.2299736057531
+    ],
+    "mae_mm": 11.795007581703317,
+    "giros_mm": [
+      7.114481460223804,
+      22.442851246313676
+    ],
+    "cierres_mm": [
+      33.257975543941214,
+      16.817143335002317
+    ],
+    "global_mm": 52.349220285754356
+  }
+}
