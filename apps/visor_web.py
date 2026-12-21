@@ -30,6 +30,7 @@ escuchan en el puerto UDP 5005.
 import argparse
 import json
 import math
+import os
 import signal
 import socket
 import struct
@@ -130,6 +131,7 @@ class EstadoCompartido:
     def __init__(self):
         self.cerrojo = threading.Lock()
         self.version = None
+        self.origen_motor = None
         self.t_ns = None
         self.R = None  # lista 3x3 o None
         self.p = None  # [x, y, z] o None
@@ -214,6 +216,51 @@ def metricas_prueba(estado):
     }
 
 
+def nombre_motor(origen):
+    """Identificar al emisor local por su socket UDP, también en ejecución manual."""
+    if not origen or origen[0] != "127.0.0.1":
+        return None
+    local = socket.inet_aton(origen[0])[::-1].hex().upper() + f":{origen[1]:04X}"
+    try:
+        with open("/proc/net/udp", encoding="ascii") as tabla:
+            sockets = {f[9] for f in map(str.split, tabla)
+                       if len(f) > 9 and f[1] == local and f[7] == str(os.getuid())}
+        if len(sockets) != 1:
+            return None
+        destino = "socket:[" + sockets.pop() + "]"
+        procesos = os.listdir("/proc")
+    except OSError:
+        return None
+    for pid in procesos:
+        if not pid.isdigit():
+            continue
+        base = "/proc/" + pid
+        try:
+            if os.stat(base).st_uid != os.getuid():
+                continue
+            with open(base + "/cmdline", "rb") as archivo:
+                args = archivo.read(4096).split(bytes([0]))
+            if len(args) < 3 or args[1] != b"-m":
+                continue
+            nombre = {
+                b"pi5_estable": "V5 Continuidad" if b"--continuidad" in args else "V5 Estable",
+                b"pi5_campo": "V5 Campo",
+                b"pi5_v5": "V5 RC2",
+                b"pi5_v4": "V4",
+                b"pi5_v3": "V3",
+            }.get(args[2])
+            if nombre:
+                for fd in os.listdir(base + "/fd"):
+                    try:
+                        if os.readlink(base + "/fd/" + fd) == destino:
+                            return nombre
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return None
+
+
 def bucle_udp(sock, estado, parar):
     """Hilo que recibe paquetes UDP y actualiza el estado compartido."""
     while not parar.is_set():
@@ -249,6 +296,7 @@ def bucle_udp(sock, estado, parar):
                 vaciar_trayectoria(estado)
 
             estado.version = version
+            estado.origen_motor = _origen
             estado.t_ns = t_ns
             estado.R = R if R_ok else None
             estado.p = p if p_ok else None
@@ -518,6 +566,9 @@ class ManejadorHTTP(BaseHTTPRequestHandler):
         estado = self.estado
         indice_enviado = 0  # cuántos puntos de la trayectoria tiene ya este navegador
         sesion_enviada = None
+        origen_anterior = None
+        proxima_consulta = 0.0
+        motor = None
 
         try:
             while True:
@@ -538,6 +589,7 @@ class ManejadorHTTP(BaseHTTPRequestHandler):
                     else:
                         sin_datos_s = time.monotonic() - estado.hora_ultimo
 
+                    origen = estado.origen_motor
                     mensaje = {
                         "sesion": estado.id_sesion,
                         "inicio": inicio,  # posición de 'nuevos' en la trayectoria
@@ -553,6 +605,14 @@ class ManejadorHTTP(BaseHTTPRequestHandler):
                         "imagenes": estado.imagenes,
                         "prueba": metricas_prueba(estado),
                     }
+
+                # Fuera del cerrojo y del hilo de poses. No enviar argumentos ni PID.
+                ahora = time.monotonic()
+                clave = (origen, sesion_enviada)
+                if clave != origen_anterior or ahora >= proxima_consulta:
+                    motor = nombre_motor(origen)
+                    origen_anterior = clave
+                    proxima_consulta = ahora + 3.0
 
                 texto = "data: " + json.dumps(mensaje) + "\n\n"
                 self.wfile.write(texto.encode("utf-8"))
@@ -888,7 +948,13 @@ function actualizarCabecera() {
   } else if (m.sin_datos_s > 1.0) {
     ponerEstado("SIN DATOS desde hace " + m.sin_datos_s.toFixed(1) + " s", "mal");
   } else {
-    ponerEstado("OK · v" + m.version, "ok");
+    const motor = m.motor ? " · " + m.motor : "";
+    if (m.t_s === 0) {
+      ponerEstado("INICIANDO" + motor, "esp");
+    } else if (m.motor === "V5 Continuidad" && !m.p) {
+      ponerEstado("SOLO ORIENTACIÓN" + motor, "esp");
+    } else {
+      ponerEstado("OK" + motor, "ok");
   }
 
   let texto = "";
