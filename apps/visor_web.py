@@ -614,6 +614,8 @@ class ManejadorHTTP(BaseHTTPRequestHandler):
                     origen_anterior = clave
                     proxima_consulta = ahora + 3.0
 
+                mensaje["motor"] = motor
+
                 texto = "data: " + json.dumps(mensaje) + "\n\n"
                 self.wfile.write(texto.encode("utf-8"))
                 self.wfile.flush()
@@ -955,6 +957,7 @@ function actualizarCabecera() {
       ponerEstado("SOLO ORIENTACIÓN" + motor, "esp");
     } else {
       ponerEstado("OK" + motor, "ok");
+    }
   }
 
   let texto = "";
