@@ -14,10 +14,8 @@ User=svo-raspi
 WorkingDirectory=/home/svo-raspi/proyectos/MSCKF_VIO
 Environment=PYTHONUNBUFFERED=1
 # Todo en la propia Pi: la pose y las imágenes van al visor web por 127.0.0.1
-ExecStart=/home/svo-raspi/proyectos/MSCKF_VIO/.venv-rpi/bin/python -m apps.pi_vio --ip 127.0.0.1
-# Si falla (la cámara aún no está lista, la IMU no responde...), se relanza a los 5 s
-Restart=on-failure
-RestartSec=5
+ExecStart=/home/svo-raspi/proyectos/MSCKF_VIO/.venv-rpi/bin/python -m pi5_estable
+Restart=no
 # Al parar: SIGTERM solo a pi_vio, que cierra la IMU, la cámara y el CSV como con Ctrl+C;
 # si a los 15 s queda algo vivo, systemd lo mata
 KillMode=mixed
