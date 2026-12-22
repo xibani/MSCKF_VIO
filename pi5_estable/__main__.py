@@ -123,8 +123,8 @@ def main():
         help="Experimental. Conservar el tramo si escasean las pistas.",
     )
     parser.add_argument(
-        "--exposicion", choices=("fija", "observar"), default="fija",
-        help="Observar registra datos a 20 Hz sin cambiar los controles fijos.",
+        "--exposicion", choices=("fija", "observar", "adaptativa"), default="fija",
+        help="Fija por defecto. Observar solo registra. Adaptativa regula y registra.",
     )
     args = parser.parse_args()
     salida = args.salida or Path("datos") / datetime.now().strftime(
@@ -136,9 +136,14 @@ def main():
         )
     cv2.setNumThreads(1)
     cfg, imu, cam, tamano, crear = preparar()
-    observar = args.exposicion == "observar"
+    observar = args.exposicion != "fija"
     if observar:
         cam = dict(cam, registrar_fotometria=True)
+    if args.exposicion == "adaptativa":
+        from .control_camara import ControlCamara
+
+        cam["crear_control"] = ControlCamara
+        print("Exposición adaptativa experimental · 46.2.3", flush=True)
     lectores = otros_lectores_imu(
         imu["lectores"]
         + [

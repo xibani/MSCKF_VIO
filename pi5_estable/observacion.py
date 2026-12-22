@@ -39,13 +39,14 @@ def riesgo(giros, objetivo, exp_us, focal):
 def registrar(eventos, archivo, salida, td, K):
     """Consumir el evento ampliado y entregar la interfaz original al selector."""
     log = csv.writer(archivo)
-    log.writerow([
+    cabecera = [
         "sensor_ns", "objetivo_imu_ns", "exposicion_us", "ganancia_analogica",
         "ganancia_digital", "duracion_us", "y05", "y10", "y50", "y90", "y95",
         "contraste", "fraccion_le4", "fraccion_ge251", "fraccion_le16",
         "fraccion_ge235", "edad_giro_ms", "giro_rad_s", "riesgo_rot_px",
         "analisis_us", "metadatos_json",
-    ])
+    ]
+    adaptativa = None
     giros = deque(maxlen=128)
     focal = max(K[0, 0], K[1, 1])
     for evento in eventos:
@@ -53,7 +54,17 @@ def registrar(eventos, archivo, salida, td, K):
             giros.append((int(evento[1]), evento[2]))
             yield evento
             continue
-        _, t, gris, md, controles = evento
+        _, t, gris, md, controles, *extra = evento
+        if adaptativa is None:
+            adaptativa = bool(extra)
+            if adaptativa:
+                cabecera.extend([
+                    "control_estado", "error_ev", "orden_id", "objetivo_us",
+                    "objetivo_ganancia", "control_us", "fallo_control",
+                ])
+            log.writerow(cabecera)
+        if bool(extra) != adaptativa or len(extra) > 1:
+            raise ValueError("Formato de captura inconsistente")
         if controles is not None:
             (salida / "controles_camara.json").write_text(
                 json.dumps(controles, indent=2, default=str), encoding="utf-8"
@@ -61,11 +72,11 @@ def registrar(eventos, archivo, salida, td, K):
         inicio = perf_counter_ns()
         objetivo = int(t) + td
         exp = md.get("ExposureTime")
-        y = luminancia(gris)
+        y, detalle = extra[0] if extra else (luminancia(gris), ())
         rot = riesgo(giros, objetivo, exp, focal)
         datos = json.dumps(md, default=str, separators=(",", ":"))
         log.writerow([
             t, objetivo, exp, md.get("AnalogueGain"), md.get("DigitalGain"),
-            md.get("FrameDuration"), *y, *rot, (perf_counter_ns() - inicio) / 1e3, datos,
+            md.get("FrameDuration"), *y, *rot, (perf_counter_ns() - inicio) / 1e3, datos, *detalle,
         ])
         yield "imagen", t, gris

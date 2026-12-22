@@ -1,0 +1,10 @@
+# 46.2.2 y 46.2.3. No modifica los límites de config/camara.yaml.
+objetivo: 105.0
+kp: 1.15
+entrada_ev: 0.14
+salida_ev: 0.075
+paso_ev: 0.4
+paso_altas_ev: 0.5
+fraccion_alta: 0.20
+intervalo_ms: 200
+timeout_ms: 750

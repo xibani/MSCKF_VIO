@@ -158,6 +158,12 @@ def _imagenes(cfg, fin):
             cfg["exposicion_max_us"],
             cfg["ganancia_max"],
         )
+        fabrica = cfg.get("crear_control")
+        control = fabrica(cam, cfg) if fabrica else None
+        if control is not None:
+            limites = control.limites
+            exp = min(limites.t_max, max(limites.t_min, exp))
+            gan = min(limites.g_max, max(limites.g_min, gan))
         cam.set_controls(
             camara.controles_manuales(
                 cam.camera_controls, exp, gan, md.get("ColourGains")
@@ -168,11 +174,17 @@ def _imagenes(cfg, fin):
         md = _recibir(cam, cam.capture_metadata, "exposición fija", fin)
         if md is None:
             return
-        print(
-            f"Exposición fija: {md['ExposureTime']} us, ganancia {md['AnalogueGain']:.2f}",
-            flush=True,
-        )
-        observar = cfg.get("registrar_fotometria", False)
+        if control is None:
+            print(
+                f"Exposición fija: {md['ExposureTime']} us, ganancia {md['AnalogueGain']:.2f}",
+                flush=True,
+            )
+        else:
+            print("Exposición inicial (us)", md.get("ExposureTime"),
+                  "ganancia", md.get("AnalogueGain"), flush=True)
+        observar = cfg.get("registrar_fotometria", False) or control is not None
+        if control is not None:
+            control.inicializar(md, exp, gan)
         if observar:
             controles = dict(cam.camera_controls)
         while not fin.is_set():
@@ -184,7 +196,10 @@ def _imagenes(cfg, fin):
             (yuv,), md = dato
             imagen = md["SensorTimestamp"], camara.plano_y(yuv, *tamano)
             if observar:
-                yield (*imagen, dict(md), controles)
+                if control is None:
+                    yield (*imagen, dict(md), controles)
+                else:
+                    yield (*imagen, dict(md), controles, control.medir(imagen[1], md))
                 controles = None
             else:
                 yield imagen
