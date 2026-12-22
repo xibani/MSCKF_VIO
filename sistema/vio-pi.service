@@ -3,7 +3,7 @@
 # por los de esta Pi y la instala en /etc/systemd/system/.
 
 [Unit]
-Description=VIO-Pi: VIO en vivo (cámara + IMU + MSCKF)
+Description=VIO-Pi - V5.0 ESTABLE (VINS, inicio en reposo)
 # Arranca el visor a la vez y, si está, después de él (si no, el VIO funciona igual)
 Wants=vio-visor-web.service
 After=vio-visor-web.service

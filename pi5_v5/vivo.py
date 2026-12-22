@@ -172,6 +172,9 @@ def _imagenes(cfg, fin):
             f"Exposición fija: {md['ExposureTime']} us, ganancia {md['AnalogueGain']:.2f}",
             flush=True,
         )
+        observar = cfg.get("registrar_fotometria", False)
+        if observar:
+            controles = dict(cam.camera_controls)
         while not fin.is_set():
             # Picamera2 entrega píxeles y metadatos de la misma petición y
             # libera el búfer incluso si el consumidor deja de pedir imágenes.
@@ -179,7 +182,12 @@ def _imagenes(cfg, fin):
             if dato is None:
                 return
             (yuv,), md = dato
-            yield md["SensorTimestamp"], camara.plano_y(yuv, *tamano)
+            imagen = md["SensorTimestamp"], camara.plano_y(yuv, *tamano)
+            if observar:
+                yield (*imagen, dict(md), controles)
+                controles = None
+            else:
+                yield imagen
 
 
 def _producir(cfg, cola, lotes, fin, errores):
@@ -191,7 +199,7 @@ def _producir(cfg, cola, lotes, fin, errores):
         except OSError:
             print("Aviso de afinidad de la cámara", flush=True)
         with closing(_imagenes(cfg, fin)) as imagenes:
-            for t, gris in imagenes:
+            for imagen in imagenes:
                 bloque = []
                 while not fin.is_set():
                     try:
@@ -200,7 +208,7 @@ def _producir(cfg, cola, lotes, fin, errores):
                         break
                 if fin.is_set():
                     return
-                bloque.append(("imagen", t, gris))
+                bloque.append(("imagen", *imagen))
                 lotes.put_nowait(bloque)
     except Full:
         errores.append(RuntimeError("Cola de imágenes llena. Captura interrumpida."))

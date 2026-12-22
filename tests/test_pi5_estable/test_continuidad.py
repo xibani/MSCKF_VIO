@@ -96,11 +96,21 @@ def test_oscuridad_en_movimiento(tmp_path, desde, hasta, monkeypatch):
     assert all(None not in f and all(x is not None for x in f.values()) for f in filas)
     t, p, R = leer_poses(d / "tramo_000/vio_trayectoria.csv")
     assert np.isfinite(p).all() and np.isfinite(R).all()
+    tl, pl, rl = leer_poses(d / "tramo_000/vio_local.csv")
+    assert np.isfinite(pl).all() and np.isfinite(rl).all()
+    assert t[-1] < tl[0] and len(tl) == res["poses_locales"]
+    assert list(tl) == [
+        protocolo.leer_paquete(b)["t_ns"] for b in paquetes if b[0] == 7
+    ]
+    assert list(t) == [
+        protocolo.leer_paquete(b)["t_ns"] for b in paquetes if b[0] == 2
+    ]
+    t = np.concatenate((t, tl))
     assert len(t) == res["poses"] == visor.emitidos
     assert not np.any((desde * 1e9 <= t) & (t < hasta * 1e9))
     assert t[-1] > hasta * 1e9
-    assert res["tramos_origen_incierto"] == ([0] if hasta - desde > 1 else [])
-    assert filas[-1]["estado"] == ("local" if hasta - desde > 1 else "ok")
+    assert res["tramos_origen_incierto"] == [0]
+    assert filas[-1]["estado"] == "local"
     if hasta == 7.1:
         assert t[(t >= hasta * 1e9).argmax()] < 8e9
     # Solo la primera orden de borrado lleva t = 0.

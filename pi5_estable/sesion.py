@@ -16,14 +16,22 @@ from .continuidad import CON_XYZ, SIN_XYZ, Continuidad
 
 
 def procesar(
-    eventos, crear, tamano, salida, vivo=False, enlace=None, continuidad=False
+    eventos, crear, tamano, salida, vivo=False, enlace=None, continuidad=False,
+    fotometria=False,
 ):
     """Cada reinicio crea otra referencia local y su propio fichero de poses."""
     salida.mkdir(parents=True, exist_ok=False)
     arranque = Arranque()
     arranques = []
     salud = {"hueco_max_ms": 0.0, "intervalos_mayores_7_5ms": 0}
-    pipe = crear()
+
+    def nuevo_motor():
+        motor = crear()
+        if continuidad or fotometria:
+            motor.medir_apoyo = True
+        return motor
+
+    pipe = nuevo_motor()
     td = pipe.t_d_ns
     cuenta = Counter()
     tiempos = deque(maxlen=2000)
@@ -33,7 +41,7 @@ def procesar(
     previo = None
     vig = Continuidad() if continuidad else Vigilancia()
     archivos = ExitStack()
-    tray = None
+    tray = {}
     max_sin_apoyo_ns = 0
     recuperaciones = 0
     tramos_inciertos = set()
@@ -48,8 +56,8 @@ def procesar(
             enlace.limpiar()
         arranque = Arranque()
         archivos.close()
-        tray = None
-        pipe = crear()
+        tray = {}
+        pipe = nuevo_motor()
         vig = Continuidad() if continuidad else Vigilancia()
         previo = None
         segmento += 1
@@ -58,9 +66,28 @@ def procesar(
 
     with (
         archivos,
+        ExitStack() as archivos_foto,
         (salida / "estado.csv").open("w", newline="") as f,
         (salida / "huecos.csv").open("w", newline="") as h,
     ):
+        if fotometria:
+            from .observacion import registrar
+            from pi5_v3.__main__ import seleccionar
+
+            foto = archivos_foto.enter_context(
+                (salida / "fotometria.csv").open("w", newline="")
+            )
+            eventos = seleccionar(registrar(eventos, foto, salida, td, pipe.K), 2)
+        diagnostico = None
+        if continuidad or fotometria:
+            diagnostico = csv.writer(archivos_foto.enter_context(
+                (salida / "apoyo.csv").open("w", newline="")
+            ))
+            diagnostico.writerow([
+                "sensor_ns", "imu_ns", "segmento", "estado", "referencia",
+                "factores_ventana_lm", "factores_actual_lm", "puntos_actual_final",
+                "zupt", "giro_puro",
+            ])
         eventos = observar(eventos, csv.writer(h), salud)
         # Mantener el fichero abierto también tras cerrar los de un tramo.
         log = csv.writer(f)
@@ -150,17 +177,33 @@ def procesar(
                     estado = "error_numerico"
                 if r is not None and estado in CON_XYZ + SIN_XYZ:
                     v = pipe.filtro.ventana
+                    if diagnostico is not None:
+                        actual = v.frames[-1].id
+                        puntos = sum(
+                            p.theta is not None and len(p.obs) >= 2 and actual in p.obs
+                            for p in v.puntos.values()
+                        )
+                        fila = pipe.filas[-1]
+                        referencia = "sin_xyz" if estado in SIN_XYZ else (
+                            "local_incierta" if estado == "local" else "tramo"
+                        )
+                        diagnostico.writerow([
+                            t, r["t_ns"], segmento, estado, referencia,
+                            fila.get("factores_visuales", 0), fila.get("factores_actual", 0),
+                            puntos, fila["zupt"], fila["giro_puro"],
+                        ])
                     vivos = {fr.id for fr in v.frames}
                     pipe.grises = {k: g for k, g in pipe.grises.items() if k in vivos}
                     if estado in CON_XYZ:
-                        if tray is None:
+                        nombre = "vio_local.csv" if estado == "local" else "vio_trayectoria.csv"
+                        if nombre not in tray:
                             d = salida / f"tramo_{segmento:03}"
-                            d.mkdir()
-                            tray = archivos.enter_context(
-                                (d / "vio_trayectoria.csv").open("w")
+                            d.mkdir(exist_ok=True)
+                            tray[nombre] = archivos.enter_context(
+                                (d / nombre).open("w")
                             )
-                            tray.write(CABECERA_POSES)
-                        tray.write(linea_pose(r["t_ns"], r["R_w_i"], r["p_w"]))
+                            tray[nombre].write(CABECERA_POSES)
+                        tray[nombre].write(linea_pose(r["t_ns"], r["R_w_i"], r["p_w"]))
                         poses += 1
                 # En esta app las pistas terminadas no se exportan. KLT sólo
                 # necesita la posición actual. Limitar también pistas estáticas.
@@ -240,8 +283,8 @@ def procesar(
                     reiniciar(estado)
                 if n % 20 == 0 or (poses == 1 and estado in CON_XYZ):
                     f.flush()
-                    if tray is not None:
-                        tray.flush()
+                    for fichero in tray.values():
+                        fichero.flush()
                     pos = np.round(r["p_w"], 3) if estado in CON_XYZ else "-"
                     print(
                         n,

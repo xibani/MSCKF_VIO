@@ -53,7 +53,7 @@ class Visor(rc2.Enlace):
             self.emitidos += int(
                 self.enviar(
                     protocolo.empaquetar_pose(
-                        resultado["t_ns"], resultado["R_w_i"], resultado["p_w"]
+                        resultado["t_ns"], resultado["R_w_i"], resultado["p_w"], local=True
                     ),
                     self.pose,
                 )
@@ -122,6 +122,10 @@ def main():
         action="store_true",
         help="Experimental. Conservar el tramo si escasean las pistas.",
     )
+    parser.add_argument(
+        "--exposicion", choices=("fija", "observar"), default="fija",
+        help="Observar registra datos a 20 Hz sin cambiar los controles fijos.",
+    )
     args = parser.parse_args()
     salida = args.salida or Path("datos") / datetime.now().strftime(
         "estable_%Y%m%d_%H%M%S_%f"
@@ -132,6 +136,9 @@ def main():
         )
     cv2.setNumThreads(1)
     cfg, imu, cam, tamano, crear = preparar()
+    observar = args.exposicion == "observar"
+    if observar:
+        cam = dict(cam, registrar_fotometria=True)
     lectores = otros_lectores_imu(
         imu["lectores"]
         + [
@@ -176,11 +183,12 @@ def main():
         )
         print("Visor V5.0 · Salida", salida, flush=True)
         res = procesar(
-            seleccionar(fuente, 2),
+            fuente if observar else seleccionar(fuente, 2),
             crear,
             tamano,
             salida,
             continuidad=args.continuidad,
+            fotometria=observar,
             vivo=True,
             enlace=visor,
         )
@@ -193,6 +201,7 @@ def main():
     )
     res.update(
         algoritmo=VERSION,
+        exposicion=args.exposicion,
         base=BASE,
         perfil=perfil,
         cierre=parada.motivo or "normal",

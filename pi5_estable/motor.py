@@ -18,6 +18,7 @@ class LoteEstable(LoteV4):
     """Medidas previas a LM que usan el detector y el peso adaptativo."""
 
     instante = None
+    medir_apoyo = False
 
     def optimizar(self, prob, iteraciones_max=None):
         previo, pred = prob.estados[-2:]
@@ -36,6 +37,9 @@ class LoteEstable(LoteV4):
             **vector("wc_rad_s", media - previo.b_g),
             **vector("dv_pred_m_s", pred.v_w - previo.v_w),
         )
+        if self.medir_apoyo:
+            ultimo = len(prob.estados) - 1
+            self.instante["factores_actual"] = sum(f.j == ultimo for f in prob.factores_visuales)
         return super().optimizar(prob, iteraciones_max)
 
 
@@ -79,6 +83,7 @@ class Motor(PipelineV5):
         if self._instalada is v:
             return
         v.opt = LoteEstable(self.cfgs["vins"], self.K[0, 0])
+        v.opt.medir_apoyo = getattr(self, "medir_apoyo", False)
         self._instalada = v
         normal = v._triangular_pendientes
 

@@ -16,7 +16,7 @@ CON_XYZ = ("ok", "local")
 class Continuidad:
     """Conservar la ventana y el reloj mientras las medidas sean utilizables.
 
-    Una pérdida larga deja una marca persistente hasta iniciar otro tramo.
+    Una pérdida total o larga deja una marca persistente hasta iniciar otro tramo.
     Volver a seguir puntos recupera el seguimiento local, sin relocalización.
     """
 
@@ -44,7 +44,8 @@ class Continuidad:
             if self.ultimo_ok is not None:
                 demora = t - self.ultimo_ok
                 self.max_sin_apoyo_ns = max(self.max_sin_apoyo_ns, demora)
-                self.incierto |= demora >= AVISO_NS
+                # Cero correspondencias rompe el enlace visual incluso en un corte breve.
+                self.incierto |= demora >= AVISO_NS or r["frontend"]["seguidos"] == 0
             n = r["frontend"]["seguidos"]
             if estado != "ok":
                 return "sin_apoyo"

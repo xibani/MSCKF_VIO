@@ -19,6 +19,7 @@ FORMATO = "<Bq9d"
 TAMANO = struct.calcsize(FORMATO)  # 1 + 8 + 72 = 81 bytes
 
 VERSION_POSE = 2
+VERSION_LOCAL = 7  # XYZ sin vínculo verificado con el origen anterior
 FORMATO_POSE = "<Bq9d3d"
 TAMANO_POSE = struct.calcsize(FORMATO_POSE)  # 81 + 24 = 105 bytes
 
@@ -48,11 +49,11 @@ def desempaquetar(datos):
 # =====================================================================
 # Etapa 13 — Versión 2: orientación y posición
 # =====================================================================
-def empaquetar_pose(t_ns, R_w_i, p_w):
-    """Convierte (t_ns, R_w_i, p_w) en un paquete de la versión 2 (105 bytes)."""
+def empaquetar_pose(t_ns, R_w_i, p_w, *, local=False):
+    """Convierte (t_ns, R_w_i, p_w) en 105 bytes, v2 ordinaria o v7 local."""
     return struct.pack(
         FORMATO_POSE,
-        VERSION_POSE,
+        VERSION_LOCAL if local else VERSION_POSE,
         int(t_ns),
         *np.asarray(R_w_i, dtype=float).ravel(),
         *np.asarray(p_w, dtype=float),
@@ -62,7 +63,7 @@ def empaquetar_pose(t_ns, R_w_i, p_w):
 def leer_paquete(datos):
     """Lee un paquete de cualquier versión. Devuelve: dict con version, t_ns, R_w_i, p_w.
 
-    En la versión 1 no hay posición: p_w es None.
+    En v1 no hay posición. En v7 la posición solo tiene validez local.
     Lanza ValueError si la versión es desconocida o el tamaño no corresponde a ella.
     """
     if len(datos) == 0:
@@ -71,7 +72,7 @@ def leer_paquete(datos):
     if version == VERSION:
         t_ns, R_w_i = desempaquetar(datos)
         return {"version": version, "t_ns": t_ns, "R_w_i": R_w_i, "p_w": None}
-    if version == VERSION_POSE:
+    if version in (VERSION_POSE, VERSION_LOCAL):
         if len(datos) != TAMANO_POSE:
             raise ValueError(
                 f"paquete de {len(datos)} bytes, se esperaban {TAMANO_POSE}"

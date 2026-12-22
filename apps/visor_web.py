@@ -90,7 +90,7 @@ def decodificar_paquete(datos):
         p = None
     elif len(datos) == TAM_V2:
         campos = struct.unpack(FORMATO_V2, datos)
-        if campos[0] != 2:
+        if campos[0] not in (2, 7):  # v7, pose local de origen incierto
             raise ValueError("tamaño de v2 pero versión %d" % campos[0])
         p = [campos[11], campos[12], campos[13]]
     else:
@@ -305,7 +305,7 @@ def bucle_udp(sock, estado, parar):
 
             if p is not None and not p_ok:
                 estado.no_finitos += 1
-            if p_ok:
+            if p_ok and version == 2:
                 anadir_punto(estado, p)
 
 
@@ -953,17 +953,19 @@ function actualizarCabecera() {
     const motor = m.motor ? " · " + m.motor : "";
     if (m.t_s === 0) {
       ponerEstado("INICIANDO" + motor, "esp");
+    } else if (m.version === 7) {
+      ponerEstado("SEGUIMIENTO LOCAL · ORIGEN INCIERTO" + motor, "esp");
     } else if (m.motor === "V5 Continuidad" && !m.p) {
       ponerEstado("SOLO ORIENTACIÓN" + motor, "esp");
     } else {
-      ponerEstado("OK" + motor, "ok");
+      ponerEstado((m.motor === "V5 Continuidad" ? "SEGUIMIENTO" : "OK") + motor, "ok");
     }
   }
 
   let texto = "";
   if (m.t_s !== null) texto += "t=" + m.t_s.toFixed(2) + " s   ";
   if (m.p) {
-    texto += "p=[" + m.p.map(function (v) { return v.toFixed(3); }).join(", ") + "] m   ";
+    texto += (m.version === 7 ? "p local=[" : "p=[") + m.p.map(function (v) { return v.toFixed(3); }).join(", ") + "] m   ";
   }
   if (m.R) {
     const rpy = eulerZYXgrados(m.R);
@@ -1078,7 +1080,7 @@ function dibujarVista(idLienzo, ia, ib) {
   }
 
   // 4) Posición actual y eje x de la IMU proyectado en este plano
-  if (ultimo && ultimo.p) {
+  if (ultimo && ultimo.p && ultimo.version !== 7) {
     const x = aPx(ultimo.p[ia]);
     const y = bPx(ultimo.p[ib]);
     if (ultimo.R) {
